@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <title>EPUB Lite</title>
+    
+    <link rel="manifest" href="data:application/manifest+json,{%22name%22:%22EpubLite%22,%22short_name%22:%22EpubLite%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22background_color%22:%22%23ffffff%22}">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.5/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/epubjs/dist/epub.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        :root { --bg: #ffffff; --text: #1e293b; --ui: #f1f5f9; }
+        [data-theme='dark'] { --bg: #0f172a; --text: #f1f5f9; --ui: #1e293b; }
+        body { background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; font-family: sans-serif; }
+        #viewer { height: calc(100vh - 60px); width: 100%; background: var(--bg); }
+        .nav-btn { position: fixed; bottom: 30px; width: 60px; height: 60px; border-radius: 50%; background: #2563eb; color: white; z-index: 100; border: none; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        #library { position: fixed; left: 0; top: 0; bottom: 0; width: 300px; background: var(--ui); transform: translateX(-100%); transition: 0.3s; z-index: 200; border-right: 1px solid rgba(0,0,0,0.1); }
+        #library.open { transform: translateX(0); }
+    </style>
+</head>
+<body data-theme="light">
+    <header class="h-[60px] flex items-center justify-between px-4 border-b">
+        <button onclick="toggleLib()" class="p-2">☰</button>
+        <div id="book-title" class="truncate font-bold text-sm max-w-[200px]">EPUB Lite</div>
+        <button onclick="toggleTheme()" id="t-btn">🌙</button>
+    </header>
+
+    <div id="viewer"></div>
+
+    <button onclick="rendition.prev()" class="nav-btn" style="left:20px">◀</button>
+    <button onclick="rendition.next()" class="nav-btn" style="right:20px">▶</button>
+
+    <div id="library">
+        <div class="p-4 font-bold border-b flex justify-between">
+            Library <button onclick="toggleLib()">✕</button>
+        </div>
+        <div id="list" class="overflow-y-auto h-full"></div>
+        <div class="absolute bottom-0 w-full p-4 bg-white dark:bg-gray-800">
+            <input type="file" id="f-in" class="hidden" multiple accept=".epub" onchange="loadFiles(this.files)">
+            <button onclick="document.getElementById('f-in').click()" class="w-full bg-blue-600 text-white p-3 rounded">Add Books</button>
+        </div>
+    </div>
+
+    <script>
+        let book, rendition, lib = [];
+        function toggleLib() { document.getElementById('library').classList.toggle('open'); }
+        function toggleTheme() {
+            const b = document.body;
+            const theme = b.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+            b.setAttribute('data-theme', theme);
+            if(rendition) rendition.themes.default({ 'body': { 'background': theme==='dark'?'#0f172a':'#fff', 'color': theme==='dark'?'#eee':'#222', 'padding': '20px' }});
+        }
+        function loadFiles(files) {
+            Array.from(files).forEach(f => { if(f.name.endsWith('.epub')) lib.push(f); });
+            renderLib();
+        }
+        function renderLib() {
+            const container = document.getElementById('list');
+            container.innerHTML = '';
+            lib.forEach((f, i) => {
+                const d = document.createElement('div');
+                d.className = "p-4 border-b cursor-pointer active:bg-blue-100";
+                d.innerText = f.name;
+                d.onclick = () => { openBook(f); toggleLib(); };
+                container.appendChild(d);
+            });
+        }
+        function openBook(file) {
+            if(book) book.destroy();
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                book = ePub(e.target.result);
+                rendition = book.renderTo("viewer", { width: "100%", height: "100%", flow: "paginated", spread: "none" });
+                rendition.display();
+                book.getMetadata().then(m => document.getElementById('book-title').innerText = m.title);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+    </script>
+</body>
+</html>
